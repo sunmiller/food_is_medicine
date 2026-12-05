@@ -7,6 +7,7 @@ from typing import Generator
 import logging
 
 from app.database.models import Base
+from app.database.urls import sqlalchemy_database_url
 
 logger = logging.getLogger(__name__)
 
@@ -17,7 +18,7 @@ class DatabaseManager:
             raise ValueError("DATABASE_URL environment variable is required. Make sure load_dotenv() is called before importing this module.")
         
         self.engine = create_engine(
-            self.database_url,
+            sqlalchemy_database_url(self.database_url),
             pool_size=10,
             max_overflow=20,
             hide_parameters=True,

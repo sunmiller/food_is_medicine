@@ -1,0 +1,69 @@
+{
+  "uid": "food-search",
+  "title": "Food Search",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "time": {"from": "now-1h", "to": "now"},
+  "panels": [
+    {
+      "id": 1,
+      "title": "Requests per second",
+      "type": "timeseries",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+      "targets": [{"expr": "sum by (route) (rate(food_http_requests_total[5m]))", "legendFormat": "{{route}}"}]
+    },
+    {
+      "id": 2,
+      "title": "HTTP errors per second",
+      "type": "timeseries",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+      "targets": [{"expr": "sum by (status) (rate(food_http_requests_total{status=~\"[45]..\"}[5m]))", "legendFormat": "{{status}}"}]
+    },
+    {
+      "id": 3,
+      "title": "Request latency (95th percentile)",
+      "type": "timeseries",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"unit": "s"}, "overrides": []},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
+      "targets": [{"expr": "histogram_quantile(0.95, sum by (le, route) (rate(food_http_request_duration_seconds_bucket[5m])))", "legendFormat": "{{route}}"}]
+    },
+    {
+      "id": 4,
+      "title": "Searches per second by outcome",
+      "type": "timeseries",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8},
+      "targets": [{"expr": "sum by (source, outcome) (rate(food_searches_total[5m]))", "legendFormat": "{{source}} - {{outcome}}"}]
+    },
+    {
+      "id": 5,
+      "title": "Search processing latency (95th percentile)",
+      "type": "timeseries",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"unit": "s"}, "overrides": []},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 16},
+      "targets": [{"expr": "histogram_quantile(0.95, sum by (le, source) (rate(food_search_duration_seconds_bucket[5m])))", "legendFormat": "{{source}}"}]
+    },
+    {
+      "id": 6,
+      "title": "Process memory",
+      "type": "timeseries",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"unit": "bytes"}, "overrides": []},
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 16},
+      "targets": [{"expr": "process_resident_memory_bytes{job=\"food-app\"}", "legendFormat": "Resident memory"}]
+    },
+    {
+      "id": 7,
+      "title": "Searches in the last 24 hours",
+      "type": "stat",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"h": 6, "w": 24, "x": 0, "y": 24},
+      "targets": [{"expr": "sum by (source, outcome) (increase(food_searches_total[24h]))", "legendFormat": "{{source}} - {{outcome}}", "instant": true}]
+    }
+  ]
+}

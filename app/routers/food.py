@@ -1,5 +1,6 @@
 from pathlib import Path
 import os
+from time import perf_counter
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from fastapi.responses import FileResponse
@@ -11,6 +12,7 @@ from pydantic import BaseModel
 
 from app.chain import run_food_query
 from app.data import get_df
+from app.metrics import SEARCH_DURATION, SEARCHES
 from app.services.email_service import send_contact_email, EmailNotConfiguredError
 from app.services.recaptcha_service import verify_recaptcha, RECAPTCHA_SECRET_KEY
 from app.services.query_service import query_service
@@ -67,6 +69,18 @@ def get_google_callback_url(request: Request) -> str:
 
 class SearchRequest(BaseModel):
     query: str
+
+
+def measured_food_query(query: str, source: str):
+    start = perf_counter()
+    outcome = "error"
+    try:
+        result = run_food_query(query)
+        outcome = "results" if result.get("results") else "empty"
+        return result
+    finally:
+        SEARCHES.labels(source=source, outcome=outcome).inc()
+        SEARCH_DURATION.labels(source=source).observe(perf_counter() - start)
 
 
 # ---------- HTML ROUTES ----------
@@ -256,7 +270,7 @@ async def search_food_form(
             user.get("email") if user else None,
             not bool(user),
         )
-    data = run_food_query(query)
+    data = measured_food_query(query, "form")
 
     return render_page(
         request=request,
@@ -271,7 +285,7 @@ async def search_food_form(
 @router.post("/api/search")
 def search_food_api(req: SearchRequest):
     try:
-        result = run_food_query(req.query)
+        result = measured_food_query(req.query, "api")
         return result
     except Exception as e:
         raise HTTPException(

@@ -72,6 +72,10 @@ Navigate to `http://localhost:8000` in your browser to access the interactive we
 
 ### API Endpoints
 
+#### GET /metrics
+- **Description**: Prometheus metrics for HTTP requests, search activity and the Python process.
+- **Access**: Restrict this endpoint to your monitoring network in production.
+
 #### GET /
 - **Description**: Web interface homepage
 - **Response**: HTML page with search functionality
@@ -136,6 +140,35 @@ The food database includes the following columns:
 
 ## Development
 
+### Local monitoring with Prometheus and Grafana
+
+Install Docker with Compose and add a strong `GRAFANA_ADMIN_PASSWORD` to the
+existing `.env` file alongside `OPENAI_API_KEY`. The app uses the other settings
+in that file as usual; configure `DATABASE_URL` if search history is needed.
+Then run:
+
+```bash
+docker compose up --build -d
+```
+
+Open Grafana at http://localhost:3000 and sign in as `admin` using the password
+from `.env`. Open the provisioned **Food Search** dashboard. Prometheus is
+available at http://localhost:9090 and the app at http://localhost:8000.
+Generate some traffic and allow at least two 15-second scrapes for rate graphs
+to populate. To stop the stack, run `docker compose down`; named volumes retain
+Prometheus data and Grafana settings. Grafana applies the admin password only
+when its database is first created; change an existing password in Grafana.
+
+The dashboard displays request rates, HTTP 4xx/5xx rates, request latency,
+search rates, 24-hour search counts and search latency, plus process memory. Search outcomes distinguish
+results, empty results and processing errors for the form and API. All calls to
+the search processor count, including blank queries; counters reset on app
+restart. Metrics contain no search text, email or user identifiers, and unknown
+request paths are grouped. The local stack binds its ports to localhost, but
+`/metrics` itself is unauthenticated: restrict it at the network or proxy layer
+before deploying publicly. This configuration assumes one app process; multiple
+workers need Prometheus multiprocess configuration and are not supported here.
+
 ### Search history database
 
 Homepage searches are saved in PostgreSQL in the `food_search_history` table.
@@ -159,8 +192,10 @@ ALTER TABLE food_search_history ADD COLUMN email TEXT;
 ```
 
 Set `DATABASE_URL` to the PostgreSQL connection URL in `.env` or the deployment
-environment. Signed-in searches include the Google display name and email when
-available; anonymous searches have neither. Existing records will have a null
+environment. PostgreSQL URLs using `postgresql://`, `postgresql+psycopg://`,
+or the legacy `postgresql+psycopg2://` format all use psycopg 3. Signed-in
+searches include the Google display name and email when available; anonymous
+searches have neither. Existing records will have a null
 email. Records are retained until manually deleted. Restrict access to this table
 because search text and email addresses can contain sensitive information. If a
 save fails, an error is logged and the search still runs; the missed save is not

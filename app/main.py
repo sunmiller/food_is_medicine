@@ -10,6 +10,7 @@ load_dotenv()
 
 # NOW import modules that depend on environment variables
 from app.routers.food import router as food_router
+from app.metrics import MetricsMiddleware, metrics_response
 
 ENV = os.getenv("ENV", "local")
 
@@ -52,3 +53,6 @@ app.mount(
 # ---------- ROUTERS ----------
 
 app.include_router(food_router)
+
+app.add_api_route("/metrics", metrics_response, methods=["GET"], include_in_schema=False)
+app.add_middleware(MetricsMiddleware)
