@@ -169,6 +169,16 @@ request paths are grouped. The local stack binds its ports to localhost, but
 before deploying publicly. This configuration assumes one app process; multiple
 workers need Prometheus multiprocess configuration and are not supported here.
 
+For the production stack, use `docker compose -f docker-compose.yml` explicitly:
+`compose.yaml` is the separate local stack and takes precedence by default.
+Copy `docker-compose.yml` and the `monitoring` directory to the server together,
+and set `GRAFANA_ADMIN_PASSWORD` in the server's `.env`. Run
+`docker compose -f docker-compose.yml up -d prometheus grafana` after deploying
+the updated app image. Prometheus scrapes the production app using its `app`
+network alias; Grafana and Prometheus ports are bound to server localhost.
+Access them through a secure tunnel and restrict the app's `/metrics` endpoint
+at the public proxy. Preserve the named volumes for monitoring data.
+
 ### Search history database
 
 Homepage searches are saved in PostgreSQL in the `food_search_history` table.

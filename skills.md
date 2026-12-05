@@ -27,7 +27,7 @@ Last checked: 2026-11-17.
 
    ```powershell
    docker build --no-cache -t food-search-api .
-   docker compose up -d --build --force-recreate app
+   docker compose -f compose.yaml up -d --build --force-recreate app
    ```
 
    If deploying a registry image, push the rebuilt image, then pull it on the server before recreating the service.
@@ -53,7 +53,7 @@ Last checked: 2026-11-17.
 ## Running and validating
 
 1. Add a strong `GRAFANA_ADMIN_PASSWORD` alongside the app settings in `.env`.
-2. Run `docker compose up --build -d`.
+2. Run `docker compose -f compose.yaml up --build -d`.
 3. Sign in to Grafana at `http://localhost:3000` as `admin` and open the
    **Food Search** dashboard. Prometheus is at `http://localhost:9090`.
    Allow at least two 15-second scrapes for rate graphs.
@@ -74,6 +74,45 @@ password only when its database is first created. Existing `pip check`
 LangChain dependency conflicts were not changed by this work. Those environment
 findings predate the Python 3.15 upgrade below and do not describe the current
 container.
+
+## Ubuntu production monitoring
+
+- The production `docker-compose.yml` retains the existing registry-backed
+  `food-search-api` and other services. It adds Prometheus and Grafana with
+  persistent named volumes and restart policies. The app has an `app` network
+  alias so Prometheus can scrape `app:8000` every 15 seconds.
+- Keep the entire `monitoring/` directory alongside the production Compose
+  file on the server. It contains the Prometheus scrape configuration and
+  Grafana's provisioned datasource and Food Search dashboard.
+- Set a strong `GRAFANA_ADMIN_PASSWORD` in the server's `.env`, deploy the
+  updated app image, then start monitoring from the existing deployment
+  directory:
+
+  ```bash
+  docker compose -f docker-compose.yml up -d prometheus grafana
+  ```
+
+  This may recreate `food-search-api` to apply its network alias. Use the
+  actual production Compose filename if different, and keep the existing
+  Compose project name and named volumes when updating the deployment.
+- Prometheus and Grafana listen on server localhost ports 9090 and 3000.
+  From a workstation, forward Grafana through SSH:
+
+  ```powershell
+  ssh -L 13000:127.0.0.1:3000 your-user@your-server
+  ```
+
+  Open `http://localhost:13000`, sign in as `admin` using the password set
+  when Grafana was first created, and open the Food Search dashboard.
+  Check services and logs with `docker compose -f docker-compose.yml ps` and
+  `docker compose -f docker-compose.yml logs grafana`; check the Prometheus
+  target status if graphs are empty.
+- On 2026-12-05, the user confirmed Grafana was up on production and the
+  dashboard displayed records. No independent live PostgreSQL, OAuth, or
+  OpenAI verification was reported.
+- Restrict the unauthenticated app `/metrics` endpoint at the public proxy;
+  don't expose the monitoring ports publicly. The production Compose file
+  contains hard-coded credentials: do not commit them, and rotate them.
 
 # Python 3.15 and PostgreSQL Driver Upgrade
 
@@ -118,8 +157,8 @@ container.
   URL. Other deployment scripts or services that import psycopg2 must be
   updated separately.
 - Added PostgreSQL URL tests and updated the README's database instructions.
-  The pending `.gitignore` changes also exclude virtual environments, IDE
-  settings and `.env` files.
+  `.gitignore` also excludes virtual environments, IDE settings and `.env`
+  files.
 - The monitoring additions and their operational constraints are documented in
   the preceding section. The local Compose service is named `app`; Compose
   binds its app, Prometheus and Grafana ports to localhost.
